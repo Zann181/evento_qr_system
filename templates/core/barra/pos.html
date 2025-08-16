@@ -1,0 +1,575 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <!-- Productos -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h4>Punto de Venta</h4>
+                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#scannerModal">
+                    <i class="fas fa-qrcode"></i> Scanner Cliente
+                </button>
+            </div>
+            <div class="card-body">
+                <!-- Filtro de búsqueda -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <input type="text" id="buscar-producto" class="form-control" placeholder="Buscar producto...">
+                    </div>
+                    <div class="col-md-6">
+                        <button class="btn btn-outline-secondary" onclick="mostrarTodos()">Mostrar Todos</button>
+                    </div>
+                </div>
+                
+                <!-- Grid de Productos -->
+                <div class="row" id="productos-grid">
+                    {% for producto in productos %}
+                    <div class="col-md-3 mb-3 producto-item" data-nombre="{{ producto.nombre|lower }}">
+                        <div class="card h-100 producto-card" style="cursor: pointer;" 
+                             onclick="agregarProducto({{ producto.pk }}, '{{ producto.nombre }}', {{ producto.precio }}, {{ producto.stock }})">
+                            <div class="card-body text-center">
+                                <i class="fas fa-box fa-2x text-primary mb-2"></i>
+                                <h6 class="card-title">{{ producto.nombre }}</h6>
+                                <p class="text-primary mb-1"><strong>${{ producto.precio }}</strong></p>
+                                <small class="text-muted">Stock: {{ producto.stock }}</small>
+                                {% if producto.stock <= producto.stock_minimo %}
+                                    <br><span class="badge bg-warning">Stock Bajo</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Panel de Venta -->
+    <div class="col-md-4">
+        <!-- Info del Cliente -->
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between">
+                <h6>Cliente</h6>
+                <button class="btn btn-sm btn-outline-secondary" onclick="limpiarCliente()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="card-body" id="info-cliente">
+                <small class="text-muted">Cliente General</small>
+            </div>
+        </div>
+        
+        <!-- Carrito de Venta -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h5>Carrito</h5>
+                <button class="btn btn-sm btn-outline-danger" onclick="limpiarCarrito()">
+                    <i class="fas fa-trash"></i> Limpiar
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="carrito-items" style="max-height: 250px; overflow-y: auto;">
+                    <p class="text-muted text-center">Carrito vacío</p>
+                </div>
+                
+                <hr>
+                
+                <!-- Total -->
+                <div class="d-flex justify-content-between mb-3">
+                    <h5>Total: <span class="text-success">$<span id="total-carrito">0</span></span></h5>
+                </div>
+                
+                <!-- Método de Pago -->
+                <div class="mb-3">
+                    <label class="form-label">Método de Pago:</label>
+                    <select id="metodo-pago" class="form-control" onchange="cambiarMetodoPago()">
+                        <option value="efectivo">Efectivo</option>
+                        <option value="consumo_incluido">Consumo Incluido</option>
+                        <option value="tarjeta">Tarjeta</option>
+                    </select>
+                </div>
+                
+                <!-- Efectivo Recibido -->
+                <div id="efectivo-section" class="mb-3">
+                    <label class="form-label">Efectivo Recibido:</label>
+                    <input type="number" id="efectivo-recibido" class="form-control" step="0.01" onchange="calcularCambio()">
+                    <small class="text-muted">Cambio: $<span id="cambio">0.00</span></small>
+                </div>
+                
+                <!-- Botón de Venta -->
+                <button class="btn btn-success w-100 btn-lg" onclick="procesarVenta()" id="btn-procesar">
+                    <i class="fas fa-cash-register"></i> Procesar Venta
+                </button>
+                
+                <!-- Resumen de consumos disponibles -->
+                <div id="consumos-info" class="mt-3" style="display: none;">
+                    <div class="alert alert-info">
+                        <small>Consumos disponibles: <span id="consumos-disponibles">0</span></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Scanner QR Cliente -->
+<div class="modal fade" id="scannerModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Escanear QR del Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="reader-pos" style="width: 100%; height: 300px; border: 1px solid #ddd;"></div>
+                <div class="text-center mt-3">
+                    <button id="start-scanner-pos" class="btn btn-success">
+                        <i class="fas fa-play"></i> Iniciar Scanner
+                    </button>
+                    <button id="stop-scanner-pos" class="btn btn-danger" style="display: none;">
+                        <i class="fas fa-stop"></i> Detener Scanner
+                    </button>
+                </div>
+                <div id="scanner-resultado" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Confirmación de Venta -->
+<div class="modal fade" id="confirmacionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">✅ Venta Procesada</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="confirmacion-content">
+                <!-- Contenido dinámico -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-success" onclick="nuevaVenta()">Nueva Venta</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.producto-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transition: all 0.2s;
+}
+
+.carrito-item {
+    border: 1px solid #e9ecef;
+    border-radius: 0.375rem;
+    padding: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+#efectivo-section {
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    padding: 1rem;
+    background-color: #f8f9fa;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+let carrito = [];
+let clienteActual = null;
+let html5QrCodePos;
+
+// ===== FUNCIONES DEL CARRITO =====
+
+function agregarProducto(id, nombre, precio, stock) {
+    if (stock <= 0) {
+        alert('Producto agotado');
+        return;
+    }
+    
+    let itemExistente = carrito.find(item => item.id === id);
+    
+    if (itemExistente) {
+        if (itemExistente.cantidad < stock) {
+            itemExistente.cantidad++;
+            actualizarCarrito();
+        } else {
+            alert('Stock insuficiente');
+        }
+    } else {
+        carrito.push({
+            id: id,
+            nombre: nombre,
+            precio: precio,
+            cantidad: 1,
+            stock: stock
+        });
+        actualizarCarrito();
+    }
+}
+
+function eliminarProducto(id) {
+    carrito = carrito.filter(item => item.id !== id);
+    actualizarCarrito();
+}
+
+function cambiarCantidad(id, nuevaCantidad) {
+    let item = carrito.find(item => item.id === id);
+    if (item && nuevaCantidad > 0 && nuevaCantidad <= item.stock) {
+        item.cantidad = parseInt(nuevaCantidad);
+        actualizarCarrito();
+    } else if (nuevaCantidad > item.stock) {
+        alert('Cantidad mayor al stock disponible');
+        actualizarCarrito(); // Para resetear el input
+    }
+}
+
+function actualizarCarrito() {
+    let carritoItems = document.getElementById('carrito-items');
+    let total = 0;
+    
+    if (carrito.length === 0) {
+        carritoItems.innerHTML = '<p class="text-muted text-center">Carrito vacío</p>';
+        document.getElementById('btn-procesar').disabled = true;
+    } else {
+        let html = '';
+        carrito.forEach(item => {
+            let subtotal = item.precio * item.cantidad;
+            total += subtotal;
+            
+            html += `
+                <div class="carrito-item">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${item.nombre}</strong><br>
+                            <small class="text-muted">$${item.precio.toFixed(2)} c/u</small>
+                        </div>
+                        <div class="text-end">
+                            <div class="input-group input-group-sm mb-1" style="width: 80px;">
+                                <button class="btn btn-outline-secondary" onclick="cambiarCantidad(${item.id}, ${item.cantidad - 1})">-</button>
+                                <input type="number" class="form-control text-center" value="${item.cantidad}" 
+                                       min="1" max="${item.stock}" style="width: 50px;"
+                                       onchange="cambiarCantidad(${item.id}, this.value)">
+                                <button class="btn btn-outline-secondary" onclick="cambiarCantidad(${item.id}, ${item.cantidad + 1})">+</button>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small><strong>$${subtotal.toFixed(2)}</strong></small>
+                                <button class="btn btn-sm btn-outline-danger ms-2" onclick="eliminarProducto(${item.id})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        carritoItems.innerHTML = html;
+        document.getElementById('btn-procesar').disabled = false;
+    }
+    
+    document.getElementById('total-carrito').textContent = total.toFixed(2);
+    calcularCambio();
+    actualizarInfoConsumos();
+}
+
+function limpiarCarrito() {
+    carrito = [];
+    actualizarCarrito();
+}
+
+function limpiarCliente() {
+    clienteActual = null;
+    actualizarInfoCliente();
+    document.getElementById('metodo-pago').value = 'efectivo';
+    cambiarMetodoPago();
+}
+
+function nuevaVenta() {
+    limpiarCarrito();
+    limpiarCliente();
+    bootstrap.Modal.getInstance(document.getElementById('confirmacionModal')).hide();
+}
+
+// ===== FUNCIONES DE PAGO =====
+
+function cambiarMetodoPago() {
+    let metodo = document.getElementById('metodo-pago').value;
+    let efectivoSection = document.getElementById('efectivo-section');
+    let consumosInfo = document.getElementById('consumos-info');
+    
+    if (metodo === 'efectivo') {
+        efectivoSection.style.display = 'block';
+        consumosInfo.style.display = 'none';
+    } else if (metodo === 'consumo_incluido') {
+        efectivoSection.style.display = 'none';
+        consumosInfo.style.display = clienteActual ? 'block' : 'none';
+        
+        if (!clienteActual) {
+            alert('Debe escanear el QR del cliente para usar consumos incluidos');
+            document.getElementById('metodo-pago').value = 'efectivo';
+            cambiarMetodoPago();
+        }
+    } else {
+        efectivoSection.style.display = 'none';
+        consumosInfo.style.display = 'none';
+    }
+}
+
+function calcularCambio() {
+    let total = parseFloat(document.getElementById('total-carrito').textContent) || 0;
+    let efectivo = parseFloat(document.getElementById('efectivo-recibido').value) || 0;
+    let cambio = Math.max(0, efectivo - total);
+    document.getElementById('cambio').textContent = cambio.toFixed(2);
+}
+
+function actualizarInfoConsumos() {
+    if (clienteActual && document.getElementById('metodo-pago').value === 'consumo_incluido') {
+        let totalItems = carrito.reduce((sum, item) => sum + item.cantidad, 0);
+        document.getElementById('consumos-disponibles').textContent = clienteActual.consumos_disponibles;
+        
+        let consumosInfo = document.getElementById('consumos-info');
+        if (totalItems > clienteActual.consumos_disponibles) {
+            consumosInfo.className = 'mt-3 alert alert-danger';
+            consumosInfo.innerHTML = `<small>⚠️ Necesita ${totalItems} consumos, disponibles: ${clienteActual.consumos_disponibles}</small>`;
+        } else {
+            consumosInfo.className = 'mt-3 alert alert-success';
+            consumosInfo.innerHTML = `<small>✅ Consumos suficientes: ${clienteActual.consumos_disponibles}</small>`;
+        }
+    }
+}
+
+// ===== FUNCIONES DE VENTA =====
+
+function procesarVenta() {
+    if (carrito.length === 0) {
+        alert('El carrito está vacío');
+        return;
+    }
+    
+    let metodo = document.getElementById('metodo-pago').value;
+    let total = parseFloat(document.getElementById('total-carrito').textContent);
+    
+    // Validaciones
+    if (metodo === 'efectivo') {
+        let efectivo = parseFloat(document.getElementById('efectivo-recibido').value) || 0;
+        if (efectivo < total) {
+            alert('Efectivo insuficiente');
+            return;
+        }
+    }
+    
+    if (metodo === 'consumo_incluido') {
+        if (!clienteActual) {
+            alert('Debe escanear el QR del cliente para usar consumos incluidos');
+            return;
+        }
+        
+        let totalItems = carrito.reduce((sum, item) => sum + item.cantidad, 0);
+        if (totalItems > clienteActual.consumos_disponibles) {
+            alert(`Consumos insuficientes. Necesita: ${totalItems}, Disponibles: ${clienteActual.consumos_disponibles}`);
+            return;
+        }
+    }
+    
+    // Procesar cada producto del carrito
+    procesarVentasIndividuales();
+}
+
+function procesarVentasIndividuales() {
+    let ventasPromises = carrito.map(item => {
+        let ventaData = {
+            producto_id: item.id,
+            cantidad: item.cantidad,
+            asistente_cc: clienteActual ? clienteActual.cc : null,
+            usa_consumo: document.getElementById('metodo-pago').value === 'consumo_incluido'
+        };
+        
+        return fetch('{% url "procesar_venta" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(ventaData)
+        }).then(response => response.json());
+    });
+    
+    Promise.all(ventasPromises)
+        .then(resultados => {
+            let errores = resultados.filter(r => !r.success);
+            
+            if (errores.length > 0) {
+                alert('Error en algunas ventas: ' + errores.map(e => e.message).join(', '));
+            } else {
+                mostrarConfirmacionVenta();
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error de conexión');
+        });
+}
+
+function mostrarConfirmacionVenta() {
+    let total = parseFloat(document.getElementById('total-carrito').textContent);
+    let metodo = document.getElementById('metodo-pago').value;
+    let cambio = metodo === 'efectivo' ? parseFloat(document.getElementById('cambio').textContent) : 0;
+    
+    let contenido = `
+        <div class="text-center">
+            <h4 class="text-success">Venta Completada</h4>
+            <hr>
+            <p><strong>Total:</strong> $${total.toFixed(2)}</p>
+            <p><strong>Método:</strong> ${metodo === 'efectivo' ? 'Efectivo' : metodo === 'consumo_incluido' ? 'Consumo Incluido' : 'Tarjeta'}</p>
+            ${cambio > 0 ? `<p><strong>Cambio:</strong> $${cambio.toFixed(2)}</p>` : ''}
+            ${clienteActual ? `<p><strong>Cliente:</strong> ${clienteActual.nombre}</p>` : ''}
+        </div>
+    `;
+    
+    document.getElementById('confirmacion-content').innerHTML = contenido;
+    new bootstrap.Modal(document.getElementById('confirmacionModal')).show();
+}
+
+// ===== FUNCIONES DE CLIENTE =====
+
+function actualizarInfoCliente() {
+    let infoCliente = document.getElementById('info-cliente');
+    
+    if (clienteActual) {
+        infoCliente.innerHTML = `
+            <div>
+                <strong>${clienteActual.nombre}</strong><br>
+                <small class="text-muted">CC: ${clienteActual.cc}</small><br>
+                <small class="text-muted">Categoría: ${clienteActual.categoria}</small><br>
+                <span class="badge bg-info">Consumos: ${clienteActual.consumos_disponibles}</span>
+            </div>
+        `;
+    } else {
+        infoCliente.innerHTML = '<small class="text-muted">Cliente General</small>';
+    }
+    
+    actualizarInfoConsumos();
+}
+
+// ===== SCANNER QR =====
+
+document.getElementById('start-scanner-pos').addEventListener('click', () => {
+    html5QrCodePos = new Html5Qrcode("reader-pos");
+    
+    Html5Qrcode.getCameras().then(devices => {
+        if (devices && devices.length) {
+            html5QrCodePos.start(
+                devices[0].id,
+                { fps: 10, qrbox: { width: 200, height: 200 } },
+                (decodedText) => {
+                    fetch('{% url "buscar_cliente" %}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}'
+                        },
+                        body: JSON.stringify({ codigo_qr: decodedText })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        let resultado = document.getElementById('scanner-resultado');
+                        
+                        if (data.success) {
+                            clienteActual = data.asistente;
+                            actualizarInfoCliente();
+                            resultado.innerHTML = `
+                                <div class="alert alert-success">
+                                    <strong>Cliente encontrado:</strong><br>
+                                    ${clienteActual.nombre}<br>
+                                    <small>Consumos disponibles: ${clienteActual.consumos_disponibles}</small>
+                                </div>
+                            `;
+                            
+                            setTimeout(() => {
+                                bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide();
+                                html5QrCodePos.stop();
+                            }, 2000);
+                        } else {
+                            resultado.innerHTML = `
+                                <div class="alert alert-danger">
+                                    ${data.message}
+                                </div>
+                            `;
+                        }
+                    })
+                    .catch(error => {
+                        document.getElementById('scanner-resultado').innerHTML = `
+                            <div class="alert alert-danger">Error de conexión</div>
+                        `;
+                    });
+                },
+                () => {} // onScanFailure
+            );
+            
+            document.getElementById('start-scanner-pos').style.display = 'none';
+            document.getElementById('stop-scanner-pos').style.display = 'inline-block';
+        }
+    }).catch(err => {
+        document.getElementById('scanner-resultado').innerHTML = `
+            <div class="alert alert-danger">Error accediendo a la cámara: ${err}</div>
+        `;
+    });
+});
+
+document.getElementById('stop-scanner-pos').addEventListener('click', () => {
+    if (html5QrCodePos) {
+        html5QrCodePos.stop();
+        document.getElementById('start-scanner-pos').style.display = 'inline-block';
+        document.getElementById('stop-scanner-pos').style.display = 'none';
+    }
+});
+
+// ===== BÚSQUEDA DE PRODUCTOS =====
+
+document.getElementById('buscar-producto').addEventListener('input', function() {
+    let buscar = this.value.toLowerCase();
+    let productos = document.querySelectorAll('.producto-item');
+    
+    productos.forEach(producto => {
+        let nombre = producto.dataset.nombre;
+        if (nombre.includes(buscar)) {
+            producto.style.display = 'block';
+        } else {
+            producto.style.display = 'none';
+        }
+    });
+});
+
+function mostrarTodos() {
+    document.getElementById('buscar-producto').value = '';
+    let productos = document.querySelectorAll('.producto-item');
+    productos.forEach(producto => {
+        producto.style.display = 'block';
+    });
+}
+
+// ===== INICIALIZACIÓN =====
+
+document.addEventListener('DOMContentLoaded', function() {
+    cambiarMetodoPago();
+    document.getElementById('btn-procesar').disabled = true;
+    
+    // Limpiar modal al cerrar
+    document.getElementById('scannerModal').addEventListener('hidden.bs.modal', function () {
+        if (html5QrCodePos) {
+            html5QrCodePos.stop();
+            document.getElementById('start-scanner-pos').style.display = 'inline-block';
+            document.getElementById('stop-scanner-pos').style.display = 'none';
+        }
+        document.getElementById('scanner-resultado').innerHTML = '';
+    });
+});
+</script>
+{% endblock %}

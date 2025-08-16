@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sistema Eventos{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'dashboard' %}">
+                <i class="fas fa-calendar"></i> Eventos
+            </a>
+            
+            {% if user.is_authenticated %}
+            <div class="d-flex align-items-center">
+                {% if user.perfilusuario.rol == 'entrada' or user.perfilusuario.rol == 'admin' %}
+                <a href="{% url 'lista_asistentes' %}" class="btn btn-outline-light btn-sm me-2">Asistentes</a>
+                <a href="{% url 'scanner_qr' %}" class="btn btn-outline-light btn-sm me-2">Scanner</a>
+                {% endif %}
+                
+                {% if user.perfilusuario.rol == 'barra' or user.perfilusuario.rol == 'admin' %}
+                <a href="{% url 'pos_ventas' %}" class="btn btn-outline-light btn-sm me-2">Ventas</a>
+                <a href="{% url 'lista_productos' %}" class="btn btn-outline-light btn-sm me-2">Productos</a>
+                {% endif %}
+                
+                <span class="text-light me-3 small">{{ user.username }} ({{ user.perfilusuario.get_rol_display }})</span>
+                <a href="{% url 'logout' %}" class="btn btn-outline-danger btn-sm">Salir</a>
+            </div>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

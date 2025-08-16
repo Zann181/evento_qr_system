@@ -1,0 +1,324 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h2><i class="fas fa-glass-cheers"></i> Punto de Venta</h2>
+        <p class="text-muted">{{ user.username }} - Personal de Barra</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <span class="badge bg-success fs-6">${{ total_ventas_hoy|default:0 }} Vendido Hoy</span>
+        <span class="badge bg-info fs-6">{{ total_productos }} Productos</span>
+    </div>
+</div>
+
+<!-- Estadísticas principales -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-center border-success">
+            <div class="card-body">
+                <i class="fas fa-cash-register fa-2x text-success mb-2"></i>
+                <h1 class="text-success">{{ mis_ventas_hoy|default:0 }}</h1>
+                <p class="mb-3">Mis Ventas Hoy</p>
+                <a href="{% url 'core:pos_ventas' %}" class="btn btn-success btn-lg">
+                    <i class="fas fa-shopping-cart"></i> POS
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-info">
+            <div class="card-body">
+                <i class="fas fa-boxes fa-2x text-info mb-2"></i>
+                <h1 class="text-info">{{ total_productos }}</h1>
+                <p class="mb-3">Productos Activos</p>
+                <a href="{% url 'core:lista_productos' %}" class="btn btn-info">
+                    <i class="fas fa-list"></i> Ver Productos
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-danger">
+            <div class="card-body">
+                <i class="fas fa-exclamation-triangle fa-2x text-danger mb-2"></i>
+                <h1 class="text-danger">{{ productos_bajo_stock }}</h1>
+                <p class="mb-3">Stock Bajo</p>
+                <a href="{% url 'core:lista_productos' %}?stock_bajo=1" class="btn btn-danger">
+                    <i class="fas fa-warning"></i> Ver Críticos
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-warning">
+            <div class="card-body">
+                <i class="fas fa-dollar-sign fa-2x text-warning mb-2"></i>
+                <h1 class="text-warning">${{ total_ventas_hoy|default:0 }}</h1>
+                <p class="mb-3">Total Vendido</p>
+                <a href="{% url 'core:ventas_del_dia' %}" class="btn btn-warning">
+                    <i class="fas fa-chart-line"></i> Ver Ventas
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Panel de Ventas -->
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-shopping-cart"></i> Centro de Ventas</h5>
+                <a href="{% url 'core:pos_ventas' %}" class="btn btn-success">
+                    <i class="fas fa-cash-register"></i> Abrir POS
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h5><i class="fas fa-qrcode"></i> Venta con Consumos</h5>
+                                <p>Para asistentes con consumos incluidos:</p>
+                                <ol class="text-start">
+                                    <li>Escanear QR del cliente</li>
+                                    <li>Seleccionar productos</li>
+                                    <li>Elegir "Consumo Incluido"</li>
+                                    <li>Procesar venta</li>
+                                </ol>
+                                <a href="{% url 'core:pos_ventas' %}" class="btn btn-primary">
+                                    <i class="fas fa-play"></i> Iniciar Venta
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h5><i class="fas fa-money-bill"></i> Venta Regular</h5>
+                                <p>Para clientes que pagan en efectivo/tarjeta:</p>
+                                <ol class="text-start">
+                                    <li>Seleccionar productos</li>
+                                    <li>Elegir método de pago</li>
+                                    <li>Ingresar efectivo recibido</li>
+                                    <li>Calcular cambio</li>
+                                </ol>
+                                <a href="{% url 'core:pos_ventas' %}" class="btn btn-success">
+                                    <i class="fas fa-cash-register"></i> POS Completo
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-pie"></i> Resumen del Día</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Ventas realizadas:</span>
+                        <strong>{{ mis_ventas_hoy|default:0 }}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Total vendido:</span>
+                        <strong class="text-success">${{ total_ventas_hoy|default:0 }}</strong>
+                    </div>
+                </div>
+                <hr>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Productos disponibles:</span>
+                        <strong>{{ productos_disponibles|default:0 }}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Stock bajo:</span>
+                        <strong class="text-danger">{{ productos_bajo_stock }}</strong>
+                    </div>
+                </div>
+                <div class="d-grid">
+                    <a href="{% url 'core:ventas_del_dia' %}" class="btn btn-outline-primary">
+                        <i class="fas fa-eye"></i> Ver Detalle
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Gestión de Productos -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-boxes"></i> Gestión de Inventario</h5>
+                <div>
+                    <a href="{% url 'core:crear_producto' %}" class="btn btn-success">
+                        <i class="fas fa-plus"></i> Nuevo Producto
+                    </a>
+                    <a href="{% url 'core:movimientos_stock' %}" class="btn btn-info">
+                        <i class="fas fa-exchange-alt"></i> Movimientos
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="list-group">
+                            <a href="{% url 'core:lista_productos' %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1"><i class="fas fa-list"></i> Todos los Productos</h6>
+                                    <span class="badge bg-primary">{{ total_productos }}</span>
+                                </div>
+                                <p class="mb-1">Ver inventario completo</p>
+                            </a>
+                            <a href="{% url 'core:lista_productos' %}?stock_bajo=1" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1"><i class="fas fa-exclamation-triangle"></i> Stock Bajo</h6>
+                                    <span class="badge bg-danger">{{ productos_bajo_stock }}</span>
+                                </div>
+                                <p class="mb-1">Productos que necesitan reposición</p>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        {% if productos_criticos %}
+                        <div class="alert alert-warning">
+                            <h6><i class="fas fa-warning"></i> Productos con Stock Crítico:</h6>
+                            <ul class="mb-0">
+                                {% for producto in productos_criticos %}
+                                <li>{{ producto.nombre }} - Stock: {{ producto.stock }} (Mínimo: {{ producto.stock_minimo }})</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body text-center">
+                                        <h6><i class="fas fa-plus-circle"></i> Agregar Stock</h6>
+                                        <p class="small">Cuando llegue mercancía nueva</p>
+                                        <a href="{% url 'core:movimientos_stock' %}" class="btn btn-success btn-sm">
+                                            Registrar Entrada
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body text-center">
+                                        <h6><i class="fas fa-edit"></i> Ajustar Inventario</h6>
+                                        <p class="small">Correcciones de stock</p>
+                                        <a href="{% url 'core:lista_productos' %}" class="btn btn-warning btn-sm">
+                                            Ajustar Stock
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Acciones Rápidas -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt"></i> Acciones Rápidas</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-2 mb-3">
+                        <div class="d-grid">
+                            <a href="{% url 'core:pos_ventas' %}" class="btn btn-success btn-lg">
+                                <i class="fas fa-cash-register fa-2x mb-2"></i><br>
+                                <small>Punto de Venta</small>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <div class="d-grid">
+                            <a href="{% url 'core:crear_producto' %}" class="btn btn-primary btn-lg">
+                                <i class="fas fa-plus fa-2x mb-2"></i><br>
+                                <small>Nuevo Producto</small>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <div class="d-grid">
+                            <a href="{% url 'core:lista_productos' %}" class="btn btn-info btn-lg">
+                                <i class="fas fa-boxes fa-2x mb-2"></i><br>
+                                <small>Ver Productos</small>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <div class="d-grid">
+                            <a href="{% url 'core:movimientos_stock' %}" class="btn btn-warning btn-lg">
+                                <i class="fas fa-exchange-alt fa-2x mb-2"></i><br>
+                                <small>Movimientos</small>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <div class="d-grid">
+                            <a href="{% url 'core:ventas_del_dia' %}" class="btn btn-secondary btn-lg">
+                                <i class="fas fa-chart-line fa-2x mb-2"></i><br>
+                                <small>Ventas del Día</small>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <div class="d-grid">
+                            <a href="{% url 'core:lista_productos' %}?stock_bajo=1" class="btn btn-danger btn-lg">
+                                <i class="fas fa-exclamation-triangle fa-2x mb-2"></i><br>
+                                <small>Stock Bajo</small>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    transition: transform 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+
+.btn-lg {
+    padding: 15px 10px;
+}
+
+.border-primary,
+.border-success,
+.border-warning,
+.border-danger,
+.border-info {
+    border-width: 2px !important;
+}
+
+.small {
+    font-size: 0.8rem;
+}
+</style>
+{% endblock %}

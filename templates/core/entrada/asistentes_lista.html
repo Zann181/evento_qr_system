@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between mb-3">
+    <h3>Asistentes ({{ total }})</h3>
+    <div>
+        <a href="{% url 'core:crear_asistente' %}" class="btn btn-primary">Nuevo</a>
+        <a href="{% url 'core:exportar_excel' %}" class="btn btn-success">Excel</a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="row mb-3">
+    <div class="col-md-4">
+        <form method="GET">
+            <input type="text" name="buscar" class="form-control" 
+                   placeholder="Buscar..." value="{{ request.GET.buscar }}">
+        </form>
+    </div>
+    <div class="col-md-3">
+        <form method="GET">
+            <select name="categoria" class="form-control" onchange="this.form.submit()">
+                <option value="">Todas</option>
+                {% for cat in categorias %}
+                <option value="{{ cat.nombre }}" 
+                        {% if request.GET.categoria == cat.nombre %}selected{% endif %}>
+                    {{ cat.nombre }}
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="col-md-3">
+        <form method="GET">
+            <select name="estado" class="form-control" onchange="this.form.submit()">
+                <option value="">Todos</option>
+                <option value="ingresados" {% if request.GET.estado == 'ingresados' %}selected{% endif %}>Ingresaron</option>
+                <option value="pendientes" {% if request.GET.estado == 'pendientes' %}selected{% endif %}>Pendientes</option>
+            </select>
+        </form>
+    </div>
+    <div class="col-md-2">
+        <span class="badge bg-info fs-6">{{ ingresados }}/{{ total }}</span>
+    </div>
+</div>
+
+<!-- Lista -->
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>CC</th>
+                <th>Categoría</th>
+                <th>Consumos</th>
+                <th>Estado</th>
+                <th>QR</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for asistente in asistentes %}
+            <tr>
+                <td>
+                    <strong>{{ asistente.nombre }}</strong><br>
+                    <small class="text-muted">{{ asistente.correo }}</small>
+                </td>
+                <td>{{ asistente.cc }}</td>
+                <td>
+                    <span class="badge bg-secondary">{{ asistente.categoria.nombre }}</span><br>
+                    <small class="text-muted">{{ asistente.categoria.consumos_incluidos }} consumos</small>
+                </td>
+                <td>
+                    <span class="badge bg-info">{{ asistente.consumos_disponibles }}</span>
+                </td>
+                <td>
+                    {% if asistente.ha_ingresado %}
+                        <span class="badge bg-success">Ingresó</span><br>
+                        <small class="text-muted">
+                            {{ asistente.fecha_ingreso|date:"d/m H:i" }}<br>
+                            Por: {{ asistente.usuario_entrada.username|default:"N/A" }}
+                        </small>
+                    {% else %}
+                        <span class="badge bg-warning">Pendiente</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if asistente.qr_image %}
+                        <img src="{{ asistente.qr_image.url }}" width="40" height="40" 
+                             alt="QR Code" title="Código: {{ asistente.codigo_qr }}">
+                    {% else %}
+                        <small class="text-muted">Sin QR</small>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if not asistentes %}
+<div class="text-center py-5">
+    <h5 class="text-muted">No se encontraron asistentes</h5>
+    <p class="text-muted">Intenta cambiar los filtros o agrega un nuevo asistente</p>
+</div>
+{% endif %}
+{% endblock %}

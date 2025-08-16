@@ -1,0 +1,344 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4><i class="fas fa-qrcode"></i> Scanner QR - Control de Entrada</h4>
+                <div>
+                    <span class="badge bg-primary fs-6">
+                        Verificaciones hoy: <span id="contador-verificaciones">{{ mis_verificaciones|default:0 }}</span>
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="reader" style="width: 100%; height: 350px; border: 2px solid #ddd; border-radius: 8px; background: #f8f9fa;"></div>
+                <div class="text-center mt-3">
+                    <button id="start-btn" class="btn btn-success btn-lg me-2">
+                        <i class="fas fa-play"></i> Iniciar Scanner
+                    </button>
+                    <button id="stop-btn" class="btn btn-danger btn-lg me-2" style="display:none;">
+                        <i class="fas fa-stop"></i> Detener Scanner
+                    </button>
+                    <button id="reset-btn" class="btn btn-warning btn-lg">
+                        <i class="fas fa-redo"></i> Reiniciar
+                    </button>
+                </div>
+                <div class="mt-3">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>Instrucciones:</strong> Solicita al asistente que muestre su código QR y posiciónalo frente a la cámara para escanearlo.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-search"></i> Resultado del Escaneo</h5>
+            </div>
+            <div class="card-body" id="resultado">
+                <div class="text-center text-muted">
+                    <i class="fas fa-qrcode fa-3x mb-3"></i>
+                    <p>Esperando código QR...</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Estadísticas rápidas -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6><i class="fas fa-chart-pie"></i> Estadísticas del Día</h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h3 class="text-success" id="total-ingresados">{{ ingresados|default:0 }}</h3>
+                        <small class="text-muted">Ingresaron</small>
+                    </div>
+                    <div class="col-6">
+                        <h3 class="text-warning" id="total-pendientes">{{ pendientes|default:0 }}</h3>
+                        <small class="text-muted">Pendientes</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Acciones rápidas -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6><i class="fas fa-bolt"></i> Acciones Rápidas</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'core:lista_asistentes' %}" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-list"></i> Ver Lista Asistentes
+                    </a>
+                    <a href="{% url 'core:crear_asistente' %}" class="btn btn-outline-success btn-sm">
+                        <i class="fas fa-user-plus"></i> Nuevo Asistente
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de confirmación éxito -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle"></i> Acceso Autorizado
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modal-content">
+                <!-- Contenido dinámico -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success btn-lg" data-bs-dismiss="modal">
+                    <i class="fas fa-arrow-right"></i> Continuar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Token CSRF oculto -->
+{% csrf_token %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+let html5QrCode = null;
+let isScanning = false;
+let scannerActivo = false;
+
+// Función para obtener el token CSRF
+function getCsrfToken() {
+    return document.querySelector('[name=csrfmiddlewaretoken]').value;
+}
+
+// Función para mostrar resultado
+function mostrarResultado(data, esExito) {
+    const resultado = document.getElementById('resultado');
+    
+    if (esExito) {
+        resultado.innerHTML = '<div class="alert alert-success"><h5>✅ ACCESO PERMITIDO</h5><p><strong>' + data.asistente.nombre + '</strong></p><p>CC: ' + data.asistente.cc + '</p><p>Categoría: ' + data.asistente.categoria + '</p><p>Consumos: ' + data.asistente.consumos + '</p></div>';
+        
+        // Mostrar modal de confirmación
+        document.getElementById('modal-content').innerHTML = '<div class="text-center"><i class="fas fa-user-check fa-4x text-success mb-3"></i><h3 class="text-success mb-3">' + data.asistente.nombre + '</h3><p><strong>Cédula:</strong> ' + data.asistente.cc + '</p><p><strong>Categoría:</strong> ' + data.asistente.categoria + '</p><div class="alert alert-info"><i class="fas fa-cocktail"></i> <strong>Consumos disponibles: ' + data.asistente.consumos + '</strong></div></div>';
+        
+        // Mostrar modal
+        new bootstrap.Modal(document.getElementById('confirmModal')).show();
+        
+        // Actualizar contadores
+        const contador = document.getElementById('contador-verificaciones');
+        contador.textContent = parseInt(contador.textContent) + 1;
+        
+        const totalIngresados = document.getElementById('total-ingresados');
+        if (totalIngresados) {
+            totalIngresados.textContent = parseInt(totalIngresados.textContent) + 1;
+        }
+        
+        const totalPendientes = document.getElementById('total-pendientes');
+        if (totalPendientes) {
+            totalPendientes.textContent = Math.max(0, parseInt(totalPendientes.textContent) - 1);
+        }
+        
+    } else {
+        let contenido = '<div class="alert alert-danger"><h5>❌ ACCESO DENEGADO</h5><p><strong>' + data.message + '</strong></p>';
+        if (data.asistente) {
+            contenido += '<p>' + data.asistente.nombre + '</p>';
+            if (data.asistente.fecha_ingreso) {
+                contenido += '<p>Ingresó: ' + data.asistente.fecha_ingreso + '</p>';
+            }
+        }
+        contenido += '</div>';
+        resultado.innerHTML = contenido;
+    }
+    
+    // Limpiar resultado después de 5 segundos
+    setTimeout(function() {
+        resultado.innerHTML = '<div class="text-center text-muted"><i class="fas fa-qrcode fa-3x mb-3"></i><p>Esperando código QR...</p></div>';
+    }, 5000);
+}
+
+// Función para manejar el éxito del escaneo
+function onScanSuccess(decodedText, decodedResult) {
+    if (!isScanning) return;
+    
+    console.log('QR Code detectado:', decodedText);
+    
+    // Desactivar temporalmente el scanner
+    isScanning = false;
+    
+    // Mostrar indicador de procesamiento
+    document.getElementById('resultado').innerHTML = '<div class="text-center"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Verificando código QR...</p></div>';
+    
+    fetch('{% url "core:verificar_qr" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ codigo: decodedText })
+    })
+    .then(function(response) {
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+        }
+        return response.json();
+    })
+    .then(function(data) {
+        console.log('Respuesta del servidor:', data);
+        mostrarResultado(data, data.success);
+        
+        // Reactivar scanner después de 3 segundos
+        setTimeout(function() {
+            if (scannerActivo) {
+                isScanning = true;
+            }
+        }, 3000);
+    })
+    .catch(function(error) {
+        console.error('Error en la verificación:', error);
+        mostrarResultado({
+            message: 'Error de conexión con el servidor',
+            asistente: null
+        }, false);
+        
+        // Reactivar scanner después de 3 segundos
+        setTimeout(function() {
+            if (scannerActivo) {
+                isScanning = true;
+            }
+        }, 3000);
+    });
+}
+
+// Función para manejar errores del escaneo
+function onScanFailure(error) {
+    // Ignorar errores de escaneo (son normales cuando no hay QR visible)
+}
+
+// Función para iniciar scanner
+function iniciarScanner() {
+    const startBtn = document.getElementById('start-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    
+    startBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Iniciando...';
+    startBtn.disabled = true;
+    
+    html5QrCode = new Html5Qrcode("reader");
+    
+    Html5Qrcode.getCameras().then(function(devices) {
+        if (devices && devices.length > 0) {
+            console.log('Cámaras disponibles:', devices.length);
+            
+            // Usar la primera cámara disponible
+            const cameraId = devices[0].id;
+            
+            // Configuración del scanner
+            const config = {
+                fps: 10,
+                qrbox: { width: 250, height: 250 }
+            };
+            
+            html5QrCode.start(cameraId, config, onScanSuccess, onScanFailure)
+                .then(function() {
+                    console.log('Scanner iniciado exitosamente');
+                    startBtn.style.display = 'none';
+                    stopBtn.style.display = 'inline-block';
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<i class="fas fa-play"></i> Iniciar Scanner';
+                    isScanning = true;
+                    scannerActivo = true;
+                    
+                    // Actualizar UI
+                    document.getElementById('resultado').innerHTML = '<div class="text-center text-success"><i class="fas fa-camera fa-3x mb-3"></i><p><strong>Scanner activo</strong></p><p class="small">Posicione el código QR frente a la cámara</p></div>';
+                })
+                .catch(function(err) {
+                    console.error('Error iniciando scanner:', err);
+                    document.getElementById('resultado').innerHTML = '<div class="alert alert-danger"><i class="fas fa-exclamation-triangle"></i><strong>Error iniciando scanner:</strong><br>' + err.toString() + '</div>';
+                    
+                    // Restaurar botón
+                    startBtn.innerHTML = '<i class="fas fa-play"></i> Iniciar Scanner';
+                    startBtn.disabled = false;
+                    scannerActivo = false;
+                });
+                
+        } else {
+            document.getElementById('resultado').innerHTML = '<div class="alert alert-warning"><i class="fas fa-camera-slash"></i><strong>No se encontraron cámaras</strong><br>Verifique que su dispositivo tenga cámara.</div>';
+            startBtn.innerHTML = '<i class="fas fa-play"></i> Iniciar Scanner';
+            startBtn.disabled = false;
+        }
+    }).catch(function(err) {
+        console.error('Error accediendo a las cámaras:', err);
+        document.getElementById('resultado').innerHTML = '<div class="alert alert-danger"><i class="fas fa-exclamation-triangle"></i><strong>Error accediendo a la cámara:</strong><br>' + err.toString() + '</div>';
+        startBtn.innerHTML = '<i class="fas fa-play"></i> Iniciar Scanner';
+        startBtn.disabled = false;
+    });
+}
+
+// Función para parar scanner
+function pararScanner() {
+    if (html5QrCode && scannerActivo) {
+        html5QrCode.stop().then(function() {
+            console.log('Scanner detenido');
+            scannerActivo = false;
+            isScanning = false;
+        }).catch(function(err) {
+            console.error('Error deteniendo scanner:', err);
+            scannerActivo = false;
+            isScanning = false;
+        });
+    }
+}
+
+// Event listeners
+document.getElementById('start-btn').onclick = function() {
+    iniciarScanner();
+};
+
+document.getElementById('stop-btn').onclick = function() {
+    const startBtn = document.getElementById('start-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    
+    pararScanner();
+    startBtn.style.display = 'inline-block';
+    stopBtn.style.display = 'none';
+    
+    document.getElementById('resultado').innerHTML = '<div class="text-center text-muted"><i class="fas fa-camera-slash fa-3x mb-3"></i><p>Scanner detenido</p></div>';
+};
+
+document.getElementById('reset-btn').onclick = function() {
+    if (scannerActivo) {
+        pararScanner();
+        setTimeout(function() {
+            iniciarScanner();
+        }, 1000);
+    } else {
+        iniciarScanner();
+    }
+};
+
+// Limpiar al salir de la página
+window.addEventListener('beforeunload', function() {
+    if (html5QrCode && scannerActivo) {
+        html5QrCode.stop();
+    }
+});
+
+// Inicialización cuando el DOM está listo
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Scanner QR inicializado');
+});
+</script>
+{% endblock %}
